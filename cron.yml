@@ -1,0 +1,41 @@
+name: Update and Deploy to Server
+
+on:
+  schedule:
+    - cron: '0 0,6,12,18 * * *'
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.10'
+
+    - name: Run script
+      run: python app.py
+
+    - name: Commit history to GitHub
+      run: |
+        git config --local user.email "github-actions[bot]@users.noreply.github.com"
+        git config --local user.name "github-actions[bot]"
+        git add history.json ranking.json
+        git diff --quiet && git diff --staged --quiet || (git commit -m "Auto update" && git push)
+
+    - name: Deploy to 500MB Server via FTP
+      uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+      with:
+        server: ${{ secrets.FTP_SERVER }}
+        username: ${{ secrets.FTP_USERNAME }}
+        password: ${{ secrets.FTP_PASSWORD }}
+        protocol: ftps
+        local-dir: ./
+        server-dir: /public_html/   # サーバーの公開フォルダのパス（必要に応じて変更）
+        exclude: |
+          **/.git**
+          **/.github**
+          app.py
